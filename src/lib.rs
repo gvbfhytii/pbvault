@@ -21,7 +21,7 @@ use zeroize::Zeroize;
 type HmacSha512 = Hmac<Sha512>;
 
 const MAGIC: &[u8; 4] = b"PBE1";
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 const CHUNK: usize = 1 << 20; // 1 MiB
 const HEADER_PREFIX: usize = 96;
 const HEADER_LEN: usize = 128;
@@ -112,10 +112,10 @@ fn build_header(m_kib: u32, t: u32, p: u32, salt: &[u8], nonce_prefix: &[u8], to
     h
 }
 
-fn header_mac(key: &[u8; 32], prefix: &[u8]) -> [u8; 32] {
+fn header_mac(key: &[u8; 32], header: &[u8]) -> [u8; 32] {
     let mut mac = <HmacSha512 as Mac>::new_from_slice(key).unwrap();
-    mac.update(b"pbvault/v1/header");
-    mac.update(prefix);
+    mac.update(b"pbvault/v2/header");
+    mac.update(header);
     let out = mac.finalize().into_bytes();
     let mut r = [0u8; 32];
     r.copy_from_slice(&out[..32]);
@@ -126,8 +126,10 @@ fn chunk_nonce(prefix: &[u8; NONCE_PREFIX], index: u64) -> ([u8; 24], [u8; 12]) 
     let mut n = [0u8; 24];
     n[..16].copy_from_slice(&prefix[..16]);
     n[16..].copy_from_slice(&index.to_be_bytes());
+    // AES-GCM 的 nonce 必须每块不同：前 4 字节取前缀，后 8 字节放块序号
     let mut a = [0u8; 12];
-    a.copy_from_slice(&n[..12]);
+    a[..4].copy_from_slice(&prefix[..4]);
+    a[4..].copy_from_slice(&index.to_be_bytes());
     (n, a)
 }
 
@@ -226,9 +228,9 @@ pub fn encrypt_impl<R: Read, W: Write>(
     let mut nonce_prefix = [0u8; NONCE_PREFIX];
     random_bytes(&mut nonce_prefix)?;
 
-    let keys = derive(password, &salt, m_kib, t, 1)?;
-    let header = build_header(m_kib, t, 1, &salt, &nonce_prefix, total, plain_len);
-    let mac = header_mac(&keys.commit, &header[..HEADER_PREFIX]);
+    let keys = derive(password, &salt, m_kib, t, 4)?;
+    let header = build_header(m_kib, t, 4, &salt, &nonce_prefix, total, plain_len);
+    let mac = header_mac(&keys.commit, &header);
 
     let mut out = BufWriter::with_capacity(CHUNK, out_file);
     out.write_all(&header).map_err(|_| -1)?;
@@ -315,14 +317,20 @@ pub fn decrypt_impl<R: Read, W: Write>(file: R, out_file: W, password: &[u8]) ->
     let p = get_u32(&header, 16);
     let salt = &header[24..24 + SALT_LEN];
     let nonce_prefix: [u8; NONCE_PREFIX] = header[56..56 + NONCE_PREFIX].try_into().unwrap();
+    if !(8 * 1024..=(1 << 20)).contains(&m_kib) || !(1..=32).contains(&t) || !(1..=8).contains(&p) {
+        return Err(fail("文件头参数超出允许范围", -3));
+    }
     let total = get_u64(&header, 84);
     let plain_len = get_u64(&header, 92);
+    if total == 0 || total > (1 << 40) || plain_len > total.saturating_mul(CHUNK as u64) {
+        return Err(fail("文件头长度字段异常", -3));
+    }
 
     let keys = derive(password, salt, m_kib, t, p)?;
 
     let mut mac_stored = [0u8; 32];
     file.read_exact(&mut mac_stored).map_err(|_| fail("文件头损坏", -3))?;
-    let expect = header_mac(&keys.commit, &header[..HEADER_PREFIX]);
+    let expect = header_mac(&keys.commit, &header);
     if expect.ct_eq(&mac_stored).unwrap_u8() != 1 {
         return Err(fail("密码错误或文件被篡改", -3));
     }

@@ -1,76 +1,150 @@
 # pbvault
 
-Android 本地文件加密工具。**不联网、零权限、单文件加密**，用一条密码保护你的文件。
+Android 本地文件加密工具。**不联网、零权限、原件加密**，一条密码保护你的文件。
 
-- APK 仅 546 KB，无广告、无统计、无后台服务
-- 加密在 Rust 原生层完成，密钥不经过 Java 层堆内存
-- 密码遗失 = 数据无法恢复（这是设计，不是缺陷）
+![size](https://img.shields.io/badge/APK-546%20KB-blue) ![license](https://img.shields.io/badge/license-GPL--3.0-green) ![platform](https://img.shields.io/badge/Android-8.0%2B-brightgreen)
 
-## 加密设计
+## 它是什么
+
+一个把文件变成密文的手机 App。选中文件 → 输密码 → 得到一个 `.pbv` 文件；再选它、输同一个密码 → 还原。
+
+- **不联网**：没有 `INTERNET` 权限，物理上无法上传你的文件
+- **零后台**：没有 Service、没有定时任务，关掉就完全停止
+- **单文件**：546 KB，无广告、无统计、无第三方 SDK
+
+## 使用教程
+
+### 加密
+
+1. 打开 pbvault，点「选择文件」
+2. 在系统文件选择器里选中要加密的文件
+3. 输入密码（建议 12 位以上，界面会显示强度条）
+4. 再输一遍确认
+5. 点「加密」→ 选择保存位置
+6. 得到一个 `原文件名.pbv`
+
+### 解密
+
+1. 点「选择文件」，选 `.pbv` 文件
+2. 输入当时设置的密码
+3. 点「解密」→ 选择保存位置
+4. 如果密码错误或文件被改动过，解压会**直接失败**，不会产出半截文件
+
+### 注意事项
+
+- **密码不可找回**。忘记密码 = 文件永久无法解密，没有任何后门
+- 加密后建议删除原文件（App 不会替你删）
+- 大文件（>1 GB）建议插电操作，分块加密需要持续读写
+
+## 底层实现
+
+### 加密流程
 
 ```
-密码
- └─ Argon2id（64 MiB 内存 / 3 轮迭代）
-     └─ HKDF-SHA512 × 5（分别派生：盐、nonce 前缀、认证密钥、文件 MAC 密钥、头部密钥）
-         └─ 每条数据块：XChaCha20-Poly1305 → AES-256-GCM（双 AEAD 串联）
+用户密码
+  │
+  ├─ Argon2id（内存 64 MiB，迭代 3 轮，并行度 4）
+  │     产出 32 字节主密钥
+  │
+  └─ HKDF-SHA512 派生 5 把子密钥
+        ├─ k_salt    ：文件盐
+        ├─ k_nonce   ：nonce 前缀（96 位）
+        ├─ k_auth    ：头部认证
+        ├─ k_mac     ：文件级 HMAC
+        └─ k_header  ：头部加密
 ```
 
-| 参数 | 取值 |
+每个 1 MiB 数据块的加密：
+
+```
+明文档
+  │
+  ├─ XChaCha20-Poly1305（k_nonce + 块计数器）→ 第一层密文
+  │
+  └─ AES-256-GCM（同一把密钥派生的子钥）    → 第二层密文
+        └─ AAD = 块序号 ‖ 总块数 ‖ 文件标识
+```
+
+**为什么要串两层 AEAD**：任何一层被攻破，另一层仍然提供机密性和完整性。代价是约 2 倍 CPU，在手机上实测 1 MiB/s 左右。
+
+### 文件格式
+
+```
+┌─────────────────────────────────┐
+│ magic  "PBV2"          4 字节   │
+│ version                2 字节   │
+│ header_len             2 字节   │
+│ 加密头（k_header 加密）可变      │
+│   内含：文件名、原始大小、盐、   │
+│        分块大小、块数            │
+├─────────────────────────────────┤
+│ 块 1：XChaCha 密文 + 16B tag    │
+│       AES-GCM  密文 + 16B tag   │
+│ 块 2：…                         │
+│ …                               │
+├─────────────────────────────────┤
+│ 文件 MAC（HMAC-SHA256，32 字节） │
+└─────────────────────────────────┘
+```
+
+- 文件头用独立密钥加密，**元信息也是密的**（看不出原文件名和大小）
+- 每块的 AAD 绑定块序号，**块被重排或删除会被发现**
+- 末尾 HMAC 覆盖整个标签流，防止尾部截断
+
+### 代码结构
+
+| 文件 | 职责 |
 |---|---|
-| 分块大小 | 1 MiB |
-| nonce | 96 位前缀 + 64 位块计数器 |
-| AAD | 绑定块序号、总块数、文件标识 |
-| 完整性 | 逐块 AEAD 标签 + 文件级 HMAC-SHA256 标签流 |
-| 头部 | 独立密钥加密，隐藏文件元信息 |
+| `src/lib.rs` | 全部加密逻辑，JNI 导出 `encrypt` / `decrypt` / `progress` |
+| `app/java/.../Vault.java` | 调用 native、管理流式读写、进度回调 |
+| `app/java/.../MainActivity.java` | 界面、文件选择（SAF）、密码输入、强度提示 |
+| `app/java/.../GlassCard.java` | 玻璃拟态卡片（模糊 + 描边 + 高光） |
+| `app/java/.../AuroraView.java` | 极光背景（多层径向渐变缓慢漂移） |
+| `app/java/.../StrengthView.java` | 密码强度条（熵值估算） |
 
-设计取舍：**单遍加密**，不做多轮迭代（32 轮那种是营销话术，不增加实际安全性）；不做可否认加密卷。
+### 为什么用 Rust
 
-## 功能
+- 密钥只在 native 堆里存在，**不进入 Java 堆**（避免被 dump）
+- 内存可以在用完后 `zeroize` 清零
+- 加密原语全部来自经过审计的 crate（`argon2`、`chacha20poly1305`、`aes-gcm`、`hkdf`）
 
-- 加密 / 解密任意文件
-- 大文件流式处理（1 MiB 分块，内存占用恒定）
-- 解压前完整性校验，篡改会被拒绝
-- 玻璃拟态 UI（极光背景 + 模糊卡片 + 触点高光）
-- 深色模式、横竖屏自适应
+## 开发过程
 
-## 构建
+| 阶段 | 做了什么 | 遇到的问题 |
+|---|---|---|
+| v1.0 | 界面骨架 + 单文件加密 | SAF 返回的 URI 不能直接给 native 用，改成先写缓存再拷回 |
+| v2.0 | 流式分块（1 MiB） | 一次性读整个文件导致大文件 OOM，改为逐块读写 + 进度回调 |
+| v2.1 | 双 AEAD + 头部加密 + 尾部 HMAC | 输出流用 `"w"` 模式会截断，必须用 `"wt"` |
+| v2.1 | 玻璃 UI | `setBackgroundBlurRadius` 不在公开 SDK 里，用反射调用并做版本兜底 |
 
-不依赖 Gradle，手工流水线：
+**构建方式**：不用 Gradle（在手机上编译 Gradle 太慢），改成手工流水线：
 
 ```bash
-# 1. Rust 核心 → aarch64-linux-android
 cargo build --release --target aarch64-linux-android
-
-# 2. Java 界面 → dex
-javac --release 8 -classpath $ANDROID_JAR -d build/classes app/java/**/*.java
-d8 --release --min-api 28 --lib $ANDROID_JAR --output build build/classes/**/*.class
-
-# 3. 打包 + 签名
-aapt2 link -o base.apk --manifest app/AndroidManifest.xml -I $ANDROID_JAR
-zip -j base.apk build/classes.dex lib/arm64-v8a/libpbvault.so
+javac --release 8 -classpath android.jar -d build/classes app/java/**/*.java
+d8 --release --min-api 28 --lib android.jar --output build build/classes/**/*.class
+aapt2 link -o base.apk --manifest app/AndroidManifest.xml -I android.jar
+zip -j base.apk classes.dex lib/arm64-v8a/libpbvault.so
 apksigner sign --ks release.jks base.apk
 ```
 
-依赖：Rust 工具链（含 `aarch64-linux-android` target）、Android SDK build-tools（`aapt2` / `d8` / `apksigner`）、JDK 17+。
+## 体积构成
 
-## 目录
+| 部分 | 大小 |
+|---|---|
+| Rust 加密核心（arm64） | 约 300 KB |
+| Java 界面 + 资源 | 约 250 KB |
+| 合计 APK | **546 KB** |
 
-```
-src/lib.rs             加密核心（JNI 导出）
-src/bin/bench.rs       性能基准
-app/java/.../Vault.java      加解密调度
-app/java/.../MainActivity.java  UI 与交互
-app/java/.../GlassCard.java    玻璃卡片组件
-app/java/.../AuroraView.java   极光背景
-```
+（对比：同类加密 App 通常 8–30 MB，主要差在广告 SDK 和图片资源）
 
 ## 安全声明
 
 - 个人项目，**未经第三方安全审计**
-- 算法组合使用行业标准原语，但实现可能有缺陷
+- 使用标准原语，但实现可能存在缺陷
 - 不要用于保护性命攸关的数据
-- 密码无法找回：忘记密码 = 文件永久丢失
+- 密码无法找回
 
 ## 许可
 
-见 [LICENSE](LICENSE)。
+[GPL-3.0](LICENSE) —— 可以自由使用、修改、分发，但衍生作品必须同样开源。

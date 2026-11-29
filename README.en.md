@@ -15,6 +15,13 @@ Pick that file later, enter the same password, get the original back.
 - **No background work**: no services, no scheduled jobs; closing the app stops everything
 - **A single 546 KB APK**: no ads, no analytics, no third-party SDKs
 
+## Screens
+
+<img src="docs/main.jpg" width="300" alt="pbvault main screen">
+
+The aurora background drifts slowly; cards are frosted glass with a press highlight.
+The eye icon toggles password visibility, and the four short bars below it show password strength.
+
 ## Usage
 
 ### Encrypt

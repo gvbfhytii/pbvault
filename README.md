@@ -4,6 +4,8 @@ Android 本地文件加密工具。**不联网、零权限、原件加密**，�
 
 ![size](https://img.shields.io/badge/APK-546%20KB-blue) ![license](https://img.shields.io/badge/license-GPL--3.0-green) ![platform](https://img.shields.io/badge/Android-8.0%2B-brightgreen)
 
+中文 · [English](README.en.md)
+
 ## 它是什么
 
 一个把文件变成密文的手机 App。选中文件 → 输密码 → 得到一个 `.pbv` 文件；再选它、输同一个密码 → 还原。

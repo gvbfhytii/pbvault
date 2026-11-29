@@ -128,6 +128,11 @@ zip -j base.apk classes.dex lib/arm64-v8a/libpbvault.so
 apksigner sign --ks release.jks base.apk
 ```
 
+## 仓库约定
+
+`.gitignore` 已排除：编译产物（`target/`、`app/build/`）、APK、**所有签名密钥（`*.jks`）**、本地 SDK 路径。
+签名密钥一旦泄露，任何人都能发布冒名更新，**永远不要提交**。
+
 ## 体积构成
 
 | 部分 | 大小 |

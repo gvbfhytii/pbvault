@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use aes_gcm::aead::generic_array::GenericArray;
-use aes_gcm::aead::{Aead, AeadInPlace, KeyInit, Payload};
+use aes_gcm::aead::{AeadInPlace, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce as AesNonce};
 use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::XChaCha20Poly1305;
@@ -133,15 +133,8 @@ fn chunk_nonce(prefix: &[u8; NONCE_PREFIX], index: u64) -> ([u8; 24], [u8; 12]) 
     (n, a)
 }
 
-fn chunk_aad(prefix: &[u8], index: u64, total: u64, len: u64) -> Vec<u8> {
-    let mut aad = Vec::with_capacity(HEADER_PREFIX + 24);
-    aad.extend_from_slice(&prefix[..HEADER_PREFIX]);
-    aad.extend_from_slice(&index.to_be_bytes());
-    aad.extend_from_slice(&total.to_be_bytes());
-    aad.extend_from_slice(&len.to_be_bytes());
-    aad
-}
 
+#[allow(clippy::too_many_arguments)]
 fn encrypt_chunk(
     cc: &XChaCha20Poly1305,
     ag: &Aes256Gcm,
@@ -173,6 +166,7 @@ fn encrypt_chunk(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn decrypt_chunk(
     cc: &XChaCha20Poly1305,
     ag: &Aes256Gcm,
@@ -221,7 +215,7 @@ pub fn encrypt_impl<R: Read, W: Write>(
     m_kib: u32,
     t: u32,
 ) -> Result<(), i32> {
-    let total = ((plain_len + CHUNK as u64 - 1) / CHUNK as u64).max(1);
+    let total = plain_len.div_ceil(CHUNK as u64).max(1);
 
     let mut salt = [0u8; SALT_LEN];
     random_bytes(&mut salt)?;
@@ -278,8 +272,8 @@ pub fn encrypt_impl<R: Read, W: Write>(
             }
         });
 
-        for k in 0..n {
-            let rec = &bufs[k][..CHUNK + TAG_OVERHEAD];
+        for (k, b) in bufs.iter().enumerate().take(n) {
+            let rec = &b[..CHUNK + TAG_OVERHEAD];
             out.write_all(rec).map_err(|_| -1)?;
             fmac.update(&rec[CHUNK..]);
             PROGRESS.fetch_add(lens[k] as u64, Ordering::Relaxed);
@@ -363,8 +357,8 @@ pub fn decrypt_impl<R: Read, W: Write>(file: R, out_file: W, password: &[u8]) ->
             file.read_exact(&mut bufs[k][..CHUNK + TAG_OVERHEAD])
                 .map_err(|_| fail("数据被截断", -3))?;
         }
-        for k in 0..n {
-            fmac.update(&bufs[k][CHUNK..CHUNK + TAG_OVERHEAD]);
+        for b in bufs.iter().take(n) {
+            fmac.update(&b[CHUNK..CHUNK + TAG_OVERHEAD]);
         }
 
         let oks: Vec<bool> = std::thread::scope(|s| {
@@ -536,7 +530,7 @@ pub extern "system" fn Java_com_wangzhenhua_pbvault_Vault_progress(_env: JNIEnv,
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_wangzhenhua_pbvault_Vault_lastError(mut env: JNIEnv, _cls: JClass) -> jni::sys::jstring {
+pub extern "system" fn Java_com_wangzhenhua_pbvault_Vault_lastError(env: JNIEnv, _cls: JClass) -> jni::sys::jstring {
     let msg = LAST_ERROR.lock().unwrap().clone();
     env.new_string(msg).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }

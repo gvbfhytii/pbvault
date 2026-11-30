@@ -13,6 +13,7 @@ use argon2::{Algorithm, Argon2, Params, Version};
 use chacha20poly1305::XChaCha20Poly1305;
 use chacha20poly1305::XNonce;
 use hkdf::Hkdf;
+use hmac::digest::KeyInit as MacKeyInit;
 use hmac::{Hmac, Mac};
 use sha2::Sha512;
 use subtle::ConstantTimeEq;
@@ -38,7 +39,7 @@ fn fail(msg: &str, code: i32) -> i32 {
 }
 
 fn random_bytes(buf: &mut [u8]) -> Result<(), i32> {
-    getrandom::getrandom(buf).map_err(|_| 1)
+    getrandom::fill(buf).map_err(|_| 1)
 }
 
 struct Keys {
@@ -113,7 +114,7 @@ fn build_header(m_kib: u32, t: u32, p: u32, salt: &[u8], nonce_prefix: &[u8], to
 }
 
 fn header_mac(key: &[u8; 32], header: &[u8]) -> [u8; 32] {
-    let mut mac = <HmacSha512 as Mac>::new_from_slice(key).unwrap();
+    let mut mac = <HmacSha512 as MacKeyInit>::new_from_slice(key).unwrap();
     mac.update(b"pbvault/v2/header");
     mac.update(header);
     let out = mac.finalize().into_bytes();
@@ -232,7 +233,7 @@ pub fn encrypt_impl<R: Read, W: Write>(
 
     let cc = XChaCha20Poly1305::new((&keys.chacha).into());
     let ag = Aes256Gcm::new((&keys.aes).into());
-    let mut fmac = <HmacSha512 as Mac>::new_from_slice(&keys.filemac).unwrap();
+    let mut fmac = <HmacSha512 as MacKeyInit>::new_from_slice(&keys.filemac).unwrap();
     fmac.update(&header);
     fmac.update(&mac);
 
@@ -331,7 +332,7 @@ pub fn decrypt_impl<R: Read, W: Write>(file: R, out_file: W, password: &[u8]) ->
 
     let cc = XChaCha20Poly1305::new((&keys.chacha).into());
     let ag = Aes256Gcm::new((&keys.aes).into());
-    let mut fmac = <HmacSha512 as Mac>::new_from_slice(&keys.filemac).unwrap();
+    let mut fmac = <HmacSha512 as MacKeyInit>::new_from_slice(&keys.filemac).unwrap();
     fmac.update(&header);
     fmac.update(&mac_stored);
 

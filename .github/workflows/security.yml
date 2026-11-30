@@ -17,6 +17,15 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
+  test:
+    name: cargo test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release --lib
+      - run: cargo run --release --bin vaulttest
+
   clippy:
     name: cargo clippy
     runs-on: ubuntu-latest

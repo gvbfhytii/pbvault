@@ -157,6 +157,14 @@ apksigner sign --ks release.jks base.apk
 
 ## 更新日志
 
+### v1.3 —— 依赖升级与 CI 补强
+
+- `hkdf` 0.12 → 0.13、`sha2` 0.10 → 0.11、`hmac` 0.12 → 0.13、`getrandom` 0.2 → 0.4
+- 适配 API 变化：`getrandom::fill`、HMAC 改用 `digest::KeyInit`
+- 移除未使用的 `pbkdf2` 依赖，clippy 警告清零
+- CI 新增 `cargo test` 与回归测试步骤（此前只跑 audit/clippy）
+- **加密逻辑与文件格式未改动**，与 v1.2 互通
+
 ### v1.1 —— 修复 nonce 复用
 
 安全修复：AES-256-GCM 层的 nonce 原先由固定前缀构成，**所有数据块共用同一个 nonce**。

@@ -174,6 +174,24 @@ apksigner sign --ks release.jks base.apk
 
 本地文件加密，双 AEAD 分块，546 KB。
 
+## 审计就绪（审计前准备工作）
+
+按 [OSTIF 最佳实践指南](https://github.com/ostif-org/best-practices-guide) 逐项准备：
+
+| 项目 | 位置 | 状态 |
+|---|---|---|
+| 私密漏洞报告通道 | `SECURITY.md` + GitHub Security Advisories | ✅ |
+| 响应与披露时间线 | `SECURITY.md` → Response policy | ✅ |
+| 威胁模型（含已知限制） | `SECURITY.md` → Threat model | ✅ |
+| 依赖审计（RustSec） | `.github/workflows/security.yml` | ✅ |
+| 静态检查（clippy） | 同上 | ✅ |
+| 依赖自动更新 | `.github/dependabot.yml` | ✅ |
+| OpenSSF Scorecard | `.github/workflows/scorecard.yml` | ✅ |
+| 第三方依赖清单 / SBOM 基础 | `DEPENDENCIES.md` | ✅ |
+| 回归测试 | `src/bin/vaulttest.rs` | ✅ |
+| 可复现构建说明 | 本文「开发过程 → 构建」 | ⚠️ 未验证位级一致 |
+| 第三方审计 | — | ❌ 尚未 |
+
 ## 安全声明
 
 - 个人项目，**未经第三方安全审计**

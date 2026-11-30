@@ -16,6 +16,20 @@ Please include:
 You will get an acknowledgement within a few days. This is a single-maintainer
 project, so please allow reasonable time before public disclosure.
 
+## Response policy
+
+| Stage | Target |
+|---|---|
+| Acknowledgement of report | within 3 days |
+| Initial assessment (severity, affected versions) | within 7 days |
+| Fix released for confirmed high/critical issues | within 30 days |
+| Public disclosure | coordinated with the reporter, default 90 days after the fix ships |
+
+- Reports are handled privately through GitHub Security Advisories.
+- A CVE will be requested for confirmed vulnerabilities that affect released versions.
+- Credit is given in the advisory unless the reporter prefers to stay anonymous.
+- There is no bug bounty: this is an unfunded personal project.
+
 ## Threat model
 
 ### In scope

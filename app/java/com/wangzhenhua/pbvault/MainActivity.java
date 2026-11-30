@@ -61,8 +61,42 @@ public class MainActivity extends Activity {
     private boolean busy = false, reveal = false, isEncrypt = true;
     private final StringBuilder history = new StringBuilder();
 
+    /** 崩溃时把堆栈写到 Download/pbvault/crash-*.txt，方便无 ADB 时排查 */
+    private static void installCrashHandler(final android.app.Activity act) {
+        final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                java.io.StringWriter sw = new java.io.StringWriter();
+                e.printStackTrace(new java.io.PrintWriter(sw));
+                String body = "thread=" + t.getName() + "\n" + sw;
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME,
+                            "crash-" + System.currentTimeMillis() + ".txt");
+                    cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain");
+                    cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download/pbvault");
+                    android.net.Uri uri = act.getContentResolver().insert(
+                            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri != null) {
+                        java.io.OutputStream os = act.getContentResolver().openOutputStream(uri, "wt");
+                        if (os != null) { os.write(body.getBytes("UTF-8")); os.close(); }
+                    }
+                } else {
+                    java.io.File dir = new java.io.File("/sdcard/Download/pbvault");
+                    dir.mkdirs();
+                    java.io.FileOutputStream fos = new java.io.FileOutputStream(
+                            new java.io.File(dir, "crash-" + System.currentTimeMillis() + ".txt"));
+                    fos.write(body.getBytes("UTF-8"));
+                    fos.close();
+                }
+            } catch (Throwable ignored) {}
+            if (prev != null) prev.uncaughtException(t, e);
+        });
+    }
+
     @Override
     protected void onCreate(Bundle b) {
+        installCrashHandler(this);
         super.onCreate(b);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         dp = getResources().getDisplayMetrics().density;

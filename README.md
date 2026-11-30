@@ -157,6 +157,16 @@ apksigner sign --ks release.jks base.apk
 
 ## 更新日志
 
+### v1.4 —— 修复 v1.3 启动闪退
+
+v1.3 的 APK 打包时复用了旧的 `classes.dex`，与新的 `libpbvault.so` 不匹配，启动即崩溃。
+本版重新编译 dex，并补上两处遗漏：
+
+- 多语言界面真正进入 APK（v1.2/v1.3 的包内 dex 实际是旧版）
+- 新增崩溃处理器：未捕获异常写入 `Download/pbvault/crash-<时间戳>.txt`
+
+加密逻辑与文件格式未改动，v1.2/v1.3 加密的文件均可正常解密。
+
 ### v1.3 —— 依赖升级与 CI 补强
 
 - `hkdf` 0.12 → 0.13、`sha2` 0.10 → 0.11、`hmac` 0.12 → 0.13、`getrandom` 0.2 → 0.4

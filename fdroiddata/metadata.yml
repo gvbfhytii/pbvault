@@ -30,9 +30,9 @@ RepoType: git
 Repo: https://github.com/gvbfhytii/pbvault
 
 Builds:
-  - versionName: '1.2'
-    versionCode: 5
-    commit: v1.2
+  - versionName: '1.4'
+    versionCode: 7
+    commit: v1.4
     subdir: .
     sudo:
       - apt-get update
@@ -50,7 +50,7 @@ Builds:
         --manifest app/AndroidManifest.xml
         -I $$SDK$$/platforms/android-28/android.jar
         --min-sdk-version 28 --target-sdk-version 28
-        --version-code 5 --version-name 1.2 app/build/res.zip
+        --version-code 7 --version-name 1.4 app/build/res.zip
       - cd /tmp/build && zip -j base.apk classes.dex
         ../../workspace/pbvault/target/aarch64-linux-android/release/libpbvault.so
     ndk: r27c

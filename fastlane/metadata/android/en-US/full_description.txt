@@ -1,0 +1,15 @@
+pbvault encrypts files on your phone. Pick a file, enter a password, get a .pbv file back. Pick the .pbv file later, enter the same password, get the original.
+
+It has no INTERNET permission — the app literally cannot upload anything.
+
+Features:
+- Argon2id key derivation (64 MiB, 3 passes) makes password guessing expensive
+- Two independent AEAD layers per 1 MiB block: XChaCha20-Poly1305, then AES-256-GCM
+- Encrypted header: original filename and size are hidden
+- Per-chunk authentication plus a file-wide HMAC-SHA512
+- Keys live only in native Rust memory and are zeroized on drop
+- 8 languages: Chinese, English, Japanese, Korean, Spanish, French, German, Russian
+
+What it does not protect against: rooted devices, memory forensics while the app runs, screen or keyboard recorders, weak passwords, or physical coercion. There is no deniable volume and no recovery backdoor.
+
+License: GPL-3.0. Source: https://github.com/gvbfhytii/pbvault

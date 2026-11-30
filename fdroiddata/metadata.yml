@@ -1,0 +1,62 @@
+# 提交到 fdroiddata 的元数据草稿
+# 仓库：https://gitlab.com/fdroid/fdroiddata
+# 路径：metadata/com.wangzhenhua.pbvault.yml
+#
+# 注意：Builds 段落需要按 F-Droid 构建机实际可用的工具链调整。
+# 本项目不是 Gradle 构建：Rust 交叉编译 + javac + d8 + aapt2 + apksigner。
+
+Categories:
+  - Security
+License: GPL-3.0-only
+AuthorName: Zhenhua Wang
+SourceCode: https://github.com/gvbfhytii/pbvault
+IssueTracker: https://github.com/gvbfhytii/pbvault/issues
+Changelog: https://github.com/gvbfhytii/pbvault/releases
+
+AutoName: pbvault
+Summary: Offline file encryption, no network permission
+Description: |-
+  Encrypts files locally with a password. The app does not request the
+  INTERNET permission.
+
+  Uses Argon2id for key derivation, then two AEAD layers per 1 MiB chunk
+  (XChaCha20-Poly1305 and AES-256-GCM), an encrypted header, and a
+  file-wide HMAC-SHA512 over the tag stream.
+
+  Does not protect against rooted devices, memory forensics, or coercion.
+  No recovery backdoor.
+
+RepoType: git
+Repo: https://github.com/gvbfhytii/pbvault
+
+Builds:
+  - versionName: '1.2'
+    versionCode: 5
+    commit: v1.2
+    subdir: .
+    sudo:
+      - apt-get update
+      - apt-get install -y cargo rustc openjdk-17-jdk-headless
+    build:
+      - rustup target add aarch64-linux-android
+      - cargo build --release --target aarch64-linux-android
+      - mkdir -p /tmp/build/classes
+      - find app/java -name '*.java' -print0 | xargs -0 javac --release 8
+        -classpath $$SDK$$/platforms/android-28/android.jar -d /tmp/build/classes
+      - $$SDK$$/build-tools/35.0.0/d8 --release --min-api 28
+        --lib $$SDK$$/platforms/android-28/android.jar
+        --output /tmp/build /tmp/build/classes/**.class
+      - $$SDK$$/build-tools/35.0.0/aapt2 link -o /tmp/build/base.apk
+        --manifest app/AndroidManifest.xml
+        -I $$SDK$$/platforms/android-28/android.jar
+        --min-sdk-version 28 --target-sdk-version 28
+        --version-code 5 --version-name 1.2 app/build/res.zip
+      - cd /tmp/build && zip -j base.apk classes.dex
+        ../../workspace/pbvault/target/aarch64-linux-android/release/libpbvault.so
+    ndk: r27c
+
+MaintainerNotes: |-
+  Not a Gradle build. The maintainer builds with a hand-written pipeline
+  (Rust cross-compile, javac, d8, aapt2, apksigner). Reproducible builds
+  have not yet been verified bit-for-bit.
+  The asset res.zip is committed because aapt2 compile output is checked in.

@@ -1,0 +1,15 @@
+pbvault 在手机上给文件加密。选一个文件、输入密码，得到一个 .pbv 文件；以后选它、输入同样的密码，还原成原文件。
+
+它没有 INTERNET 权限——App 从物理上就无法上传任何东西。
+
+特性：
+- Argon2id 派生密钥（64 MiB / 3 轮），让猜密码变得昂贵
+- 每个 1 MiB 块串两层独立 AEAD：XChaCha20-Poly1305，再 AES-256-GCM
+- 文件头加密，原文件名和大小都看不到
+- 逐块认证 + 文件级 HMAC-SHA512
+- 密钥只存在于 Rust 原生内存，用完清零
+- 8 种语言：中文、English、日本語、한국어、Español、Français、Deutsch、Русский
+
+不防什么：已 root 的设备、运行时的内存取证、屏幕或键盘记录、弱密码、物理胁迫。没有可否认加密卷，也没有找回后门。
+
+许可：GPL-3.0。源码：https://github.com/gvbfhytii/pbvault

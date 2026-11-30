@@ -17,6 +17,10 @@ Pick that file later, enter the same password, get the original back.
 
 ## Screens
 
+Eight languages are built in: 简体中文, English, 日本語, 한국어, Español, Français, Deutsch, Русский.
+Switch from the top-right of the title bar; both UI text and runtime logs follow, and the choice is remembered.
+
+
 <img src="docs/main.jpg" width="300" alt="pbvault main screen">
 
 The aurora background drifts slowly; cards are frosted glass with a press highlight.

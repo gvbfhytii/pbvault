@@ -78,15 +78,32 @@ public class MainActivity extends Activity {
         scroll.addView(col, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
 
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("pbvault");
         title.setTextSize(34);
         title.setTextColor(0xFFF4F6FA);
         title.setTypeface(android.graphics.Typeface.create("sans-serif-light", 0));
-        col.addView(title);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView langBtn = new TextView(this);
+        langBtn.setText("🌐 " + Lang.NAMES[Lang.index(this)]);
+        langBtn.setTextSize(12);
+        langBtn.setTextColor(0xDDDDE2EC);
+        langBtn.setPadding(i(10), i(6), i(10), i(6));
+        android.graphics.drawable.GradientDrawable lb = new android.graphics.drawable.GradientDrawable();
+        lb.setColor(0x22FFFFFF);
+        lb.setCornerRadius(i(14));
+        lb.setStroke(i(1), 0x33FFFFFF);
+        langBtn.setBackground(lb);
+        langBtn.setOnClickListener(v -> chooseLanguage(langBtn));
+        titleRow.addView(langBtn);
+        col.addView(titleRow);
 
         TextView author = new TextView(this);
-        author.setText("作者 王振华");
+        author.setText(Lang.t(this,"author"));
         author.setTextSize(12);
         author.setTextColor(0x99A8B0C4);
         author.setPadding(0, i(2), 0, 0);
@@ -102,23 +119,23 @@ public class MainActivity extends Activity {
         // ---- 文件卡 ----
         fileCard = new GlassCard(this, dp);
         pad(fileCard, 18, 16);
-        fileCard.addView(label("文件"));
+        fileCard.addView(label(Lang.t(this,"sec_file")));
         pickBtn = pill(0x33FFFFFF, 0xFFF0F2F7);
-        pickBtn.setText("选择文件");
+        pickBtn.setText(Lang.t(this,"pick_file"));
         pickBtn.setOnClickListener(v -> pickFile());
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-1, i(44));
         plp.topMargin = i(10);
         fileCard.addView(pickBtn, plp);
 
         fileName = new TextView(this);
-        fileName.setText("还没有选择文件");
+        fileName.setText(Lang.t(this,"no_file"));
         fileName.setTextSize(15);
         fileName.setTextColor(0xFFE7EAF2);
         fileName.setPadding(0, i(12), 0, 0);
         fileCard.addView(fileName);
 
         fileMeta = new TextView(this);
-        fileMeta.setText("选好文件后，下面才会亮起来");
+        fileMeta.setText(Lang.t(this,"hint_choose"));
         fileMeta.setTextSize(12);
         fileMeta.setTextColor(0xAA9AA1B2);
         fileMeta.setPadding(0, i(2), 0, 0);
@@ -128,7 +145,7 @@ public class MainActivity extends Activity {
         // ---- 密码卡 ----
         pwCard = new GlassCard(this, dp);
         pad(pwCard, 18, 16);
-        pwCard.addView(label("密码"));
+        pwCard.addView(label(Lang.t(this,"sec_password")));
 
         LinearLayout pwRow = new LinearLayout(this);
         pwRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -141,7 +158,7 @@ public class MainActivity extends Activity {
         box.setStroke(i(1), 0x33FFFFFF);
 
         password = new EditText(this);
-        password.setHint("输入密码（≥8 位）");
+        password.setHint(Lang.t(this,"pw_hint"));
         password.setSingleLine(true);
         password.setTextSize(17);
         password.setTextColor(0xFFF4F6FA);
@@ -164,12 +181,12 @@ public class MainActivity extends Activity {
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setPadding(0, i(10), 0, 0);
         Button gen = pill(0x2BFFFFFF, 0xFFDDE2EC);
-        gen.setText("生成强密码");
+        gen.setText(Lang.t(this,"gen_strong"));
         gen.setOnClickListener(v -> {
             String p = generatePassword(20);
             password.setText(p);
             password.setSelection(p.length());
-            addLog("已生成 20 位随机密码");
+            addLog(Lang.t(this,"pw_generated"));
         });
         tools.addView(gen, new LinearLayout.LayoutParams(0, i(40), 1f));
         pwCard.addView(tools);
@@ -181,10 +198,10 @@ public class MainActivity extends Activity {
         // ---- 操作卡 ----
         actCard = new GlassCard(this, dp);
         pad(actCard, 18, 16);
-        actCard.addView(label("操作"));
+        actCard.addView(label(Lang.t(this,"sec_ops")));
 
         encBtn = pill(0xFF7C6CF5, Color.WHITE);
-        encBtn.setText("开始加密");
+        encBtn.setText(Lang.t(this,"btn_encrypt"));
         encBtn.setEnabled(false);
         encBtn.setAlpha(0.4f);
         encBtn.setOnClickListener(v -> startPicker(true));
@@ -193,7 +210,7 @@ public class MainActivity extends Activity {
         actCard.addView(encBtn, e1);
 
         decBtn = pill(0x26FFFFFF, 0xFFDDE2EC);
-        decBtn.setText("开始解密");
+        decBtn.setText(Lang.t(this,"btn_decrypt"));
         decBtn.setEnabled(false);
         decBtn.setAlpha(0.4f);
         decBtn.setOnClickListener(v -> startPicker(false));
@@ -205,7 +222,7 @@ public class MainActivity extends Activity {
         // ---- 运行卡 ----
         runCard = new GlassCard(this, dp);
         pad(runCard, 18, 16);
-        runCard.addView(label("进度"));
+        runCard.addView(label(Lang.t(this,"sec_progress")));
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(1000);
         progress.setProgress(0);
@@ -225,10 +242,10 @@ public class MainActivity extends Activity {
         // ---- 完成卡 ----
         doneCard = new GlassCard(this, dp);
         pad(doneCard, 18, 16);
-        TextView okTip = label("完成，可以打开它");
+        TextView okTip = label(Lang.t(this,"done_open"));
         doneCard.addView(okTip);
         openBtn = pill(0xFF2ED3A8, 0xFF06251C);
-        openBtn.setText("打开文件");
+        openBtn.setText(Lang.t(this,"open_file"));
         openBtn.setOnClickListener(v -> openOutput());
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, i(46));
         ol.topMargin = i(10);
@@ -250,6 +267,16 @@ public class MainActivity extends Activity {
     }
 
     // ---------- 控件构造 ----------
+
+    private void chooseLanguage(TextView btn) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(Lang.t(this, "lang_title"))
+                .setItems(Lang.NAMES, (d, w) -> {
+                    Lang.set(this, Lang.CODES[w]);
+                    recreate();
+                })
+                .show();
+    }
 
     private void pad(View v, int h, int vv) {
         v.setPadding(i(h), i(vv), i(h), i(vv));
@@ -301,10 +328,10 @@ public class MainActivity extends Activity {
         double bits = entropy(p);
         int color;
         String label;
-        if (bits >= 100) { color = 0xFF2ED3A8; label = "极强"; }
-        else if (bits >= 75) { color = 0xFF7C6CF5; label = "强"; }
-        else if (bits >= 55) { color = 0xFFFFC15E; label = "中等"; }
-        else { color = 0xFFFF6B6B; label = "弱"; }
+        if (bits >= 100) { color = 0xFF2ED3A8; label = Lang.t(this,"str_very_strong"); }
+        else if (bits >= 75) { color = 0xFF7C6CF5; label = Lang.t(this,"str_strong"); }
+        else if (bits >= 55) { color = 0xFFFFC15E; label = Lang.t(this,"str_medium"); }
+        else { color = 0xFFFF6B6B; label = Lang.t(this,"str_weak"); }
         strength.setStrength(bits, label, color);
     }
 
@@ -381,8 +408,8 @@ public class MainActivity extends Activity {
             picked = uri;
             queryMeta(uri);
             fileName.setText(pickedName);
-            fileMeta.setText(humanSize(pickedSize) + " · 已就绪，选择加密或解密");
-            addLog("已选择：" + pickedName);
+            fileMeta.setText(humanSize(pickedSize) + " · "+Lang.t(this,"ready"));
+            addLog(Lang.t(this,"selected") + pickedName);
             refreshButtons();
         } else if (req == REQ_ENC_OUT || req == REQ_DEC_OUT) {
             pendingOut = uri;
@@ -391,7 +418,7 @@ public class MainActivity extends Activity {
     }
 
     private void queryMeta(Uri uri) {
-        pickedName = "文件";
+        pickedName = Lang.t(this,"sec_file");
         pickedSize = 0;
         Cursor c = null;
         try {
@@ -409,7 +436,7 @@ public class MainActivity extends Activity {
     }
 
     private String humanSize(long b) {
-        if (b <= 0) return "大小未知";
+        if (b <= 0) return Lang.t(this,"size_unknown");
         if (b < 1024) return b + " B";
         if (b < 1048576) return String.format(Locale.US, "%.1f KiB", b / 1024.0);
         if (b < 1073741824L) return String.format(Locale.US, "%.1f MiB", b / 1048576.0);
@@ -423,7 +450,7 @@ public class MainActivity extends Activity {
         doneCard.setVisibility(View.GONE);
         progress.setProgress(0);
         final String pwd = password.getText().toString();
-        addLog(encrypt ? "开始加密…" : "开始解密…");
+        addLog(encrypt ? Lang.t(this,"start_encrypt") : Lang.t(this,"start_decrypt"));
         final long t0 = System.nanoTime();
 
         new Thread(() -> {
@@ -435,7 +462,7 @@ public class MainActivity extends Activity {
                 // 输入：直接拿 provider 的 fd（只读）
                 pin = getContentResolver().openFileDescriptor(in, "r");
                 if (pin == null) {
-                    ui.post(() -> finish(false, -9, "无法读取源文件", 0));
+                    ui.post(() -> finish(false, -9, Lang.t(this,"err_io"), 0));
                     return;
                 }
                 long len = pickedSize;
@@ -481,9 +508,9 @@ public class MainActivity extends Activity {
             final long bytes = produced;
             ui.post(() -> {
                 if (!ok) {
-                    finish(false, rc, err == null ? "" : err, ms);
+                    finish(false, rc, Lang.error(this, rc), ms);
                 } else if (bytes <= 0) {
-                    finish(false, -10, "输出为空", ms);
+                    finish(false, -10, Lang.t(this,"err_empty"), ms);
                 } else {
                     finish(true, 0, "", ms);
                 }
@@ -512,12 +539,12 @@ public class MainActivity extends Activity {
         refreshButtons();
         if (ok) {
             progress.setProgress(1000);
-            addLog(String.format("完成，用时 %.2f 秒", ms / 1000));
+            addLog(String.format(Lang.t(this,"done_time"), ms / 1000));
             doneCard.setVisibility(View.VISIBLE);
-            Toast.makeText(this, "完成", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this,"done"), Toast.LENGTH_SHORT).show();
         } else {
-            addLog("失败：" + msg + "（" + rc + "）");
-            Toast.makeText(this, "失败：" + msg, Toast.LENGTH_LONG).show();
+            addLog(Lang.t(this,"failed") + msg + "（" + rc + "）");
+            Toast.makeText(this, Lang.t(this,"failed") + msg, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -527,9 +554,9 @@ public class MainActivity extends Activity {
         v.setDataAndType(pendingOut, "*/*");
         v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
-            startActivity(Intent.createChooser(v, "选择打开方式"));
+            startActivity(Intent.createChooser(v, Lang.t(this,"choose_app")));
         } catch (Exception e) {
-            Toast.makeText(this, "没有可用的打开方式", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, Lang.t(this,"no_app"), Toast.LENGTH_SHORT).show();
         }
     }
 

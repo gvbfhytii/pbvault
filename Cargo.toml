@@ -8,7 +8,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 jni = "0.21"
-argon2 = "0.5"
+argon2 = "0.6"
 hkdf = "0.13"
 sha2 = "0.11"
 hmac = "0.13"
